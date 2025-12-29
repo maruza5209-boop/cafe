@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>Gestión Cafetería</title>
+<style>
+:root {
+  --primario:#6b3e0a;
+  --secundario:#fcd96b;
+  --blanco:#ffffff;
+}
+body{
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: var(--blanco);
+  color: var(--primario);
+}
+header{
+  background: var(--primario);
+  color: var(--blanco);
+  padding: 20px;
+  text-align:center;
+  font-size: 2rem;
+  font-weight:bold;
+}
+nav{
+  display: flex;
+  justify-content: center;
+  gap:20px;
+  background: var(--secundario);
+  padding:15px;
+}
+nav button{
+  background: var(--primario);
+  color: var(--blanco);
+  border:none;
+  padding:10px 20px;
+  font-size:1.2rem;
+  cursor:pointer;
+  border-radius:10px;
+}
+section{display:none; padding:20px; font-size:1.2rem;}
+
+input, select{
+  font-size:1.1rem; padding:10px; margin:5px 0;
+  border:2px solid var(--primario); border-radius:8px;
+}
+button.action{
+  background:var(--primario); color:var(--blanco);
+  padding:10px 15px; font-size:1.1rem; border:none; cursor:pointer;
+  border-radius:10px; margin-top:10px;
+}
+table{
+  width:100%; border-collapse:collapse; margin-top:20px;
+}
+th,td{
+  border:2px solid var(--primario);
+  padding:10px; text-align:center;
+}
+canvas{ margin-top:20px; background:#fff; border:2px solid var(--primario);}
+</style>
+</head>
+<body>
+
+<header>☕ Sistema Interno - Cafetería</header>
+
+<nav>
+  <button onclick="mostrar('productos')">Productos</button>
+  <button onclick="mostrar('cobrar')">Caja / Cobrar</button>
+  <button onclick="mostrar('estadisticas')">Estadísticas</button>
+</nav>
+
+<!-- ░░░ 1. PRODUCTOS ░░░ -->
+<section id="productos">
+  <h2>Gestión de Productos</h2>
+  <input id="nombreProd" placeholder="Nombre del producto"><br>
+  <input id="precioProd" type="number" placeholder="Precio"><br>
+  <input id="imgProd" type="text" placeholder="URL de imagen (opcional)"><br>
+  <button class="action" onclick="agregarProducto()">Agregar Producto</button>
+
+  <h3>Lista de Productos</h3>
+  <table id="tablaProductos"></table>
+</section>
+
+<!-- ░░░ 2. COBRAR ░░░ -->
+<section id="cobrar">
+  <h2>Cobrar Venta</h2>
+  <select id="productoSelect"></select>
+  <input id="cantidadProd" type="number" placeholder="Cantidad" value="1"><br>
+  <button class="action" onclick="agregarAlCarrito()">Agregar</button>
+
+  <h3>Carrito</h3>
+  <table id="tablaCarrito"></table>
+
+  <h3>Total: $<span id="totalVenta">0</span></h3>
+  <input id="cantidadEntregada" type="number" placeholder="Cuánto entregó el cliente">
+  <button class="action" onclick="cobrarVenta()">Finalizar y Cobrar</button>
+  <h2>Vuelto: $<span id="vuelto">0</span></h2>
+</section>
+
+<!-- ░░░ 3. ESTADÍSTICAS ░░░ -->
+<section id="estadisticas">
+  <h2>Estadísticas</h2>
+  <p>Ventas del día: <span id="ventasDia"></span></p>
+  <p>Producto más vendido: <span id="masVendido"></span></p>
+  <canvas id="grafico" width="400" height="200"></canvas>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <button class="action" onclick="actualizarEstadisticas()">Actualizar Datos</button>
+</section>
+
+<script>
+// ====== SISTEMA CON LOCALSTORAGE ======
+let productos = JSON.parse(localStorage.getItem("productos")) || [];
+let ventas    = JSON.parse(localStorage.getItem("ventas")) || [];
+let carrito = [];
+
+// Cambiar secciones
+function mostrar(id){
+  document.querySelectorAll("section").forEach(s=>s.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+mostrar("productos");
+
+// ==== 1. PRODUCTOS ====
+function guardarDatos(){ 
+  localStorage.setItem("productos",JSON.stringify(productos));
+  localStorage.setItem("ventas",JSON.stringify(ventas));
+}
+
+function agregarProducto(){
+  let nombre = nombreProd.value;
+  let precio = parseFloat(precioProd.value);
+  let img = imgProd.value || "";
+  if(!nombre || !precio){alert("Completar los datos"); return;}
+  productos.push({nombre,precio,img});
+  guardarDatos();
+  actualizarProductos();
+}
+
+function actualizarProductos(){
+  let tabla = "<tr><th>Nombre</th><th>Precio</th><th>Imagen</th></tr>";
+  productos.forEach(p=>{
+    tabla += `<tr><td>${p.nombre}</td><td>$${p.precio}</td><td>${p.img? "✔️":"❌"}</td></tr>`;
+  });
+  tablaProductos.innerHTML = tabla;
+  productoSelect.innerHTML = productos.map((p,i)=>`<option value="${i}">${p.nombre} - $${p.precio}</option>`).join("");
+}
+actualizarProductos();
+
+// ==== 2. COBRAR ====
+function agregarAlCarrito(){
+  let i = productoSelect.value;
+  let cant = parseInt(cantidadProd.value);
+  carrito.push({...productos[i],cantidad:cant});
+  actualizarCarrito();
+}
+
+function actualizarCarrito(){
+  let tabla = "<tr><th>Producto</th><th>Cant.</th><th>Subtotal</th></tr>";
+  let total = 0;
+  carrito.forEach(p=>{
+    let sub = p.precio * p.cantidad;
+    total += sub;
+    tabla += `<tr><td>${p.nombre}</td><td>${p.cantidad}</td><td>$${sub}</td></tr>`;
+  });
+  tablaCarrito.innerHTML = tabla;
+  totalVenta.textContent = total;
+}
+
+function cobrarVenta(){
+  let total = parseFloat(totalVenta.textContent);
+  let entregado = parseFloat(cantidadEntregada.value);
+  if(isNaN(entregado)){alert("Ingresar monto entregado");return;}
+  let vueltoCalc = entregado-total;
+  vuelto.textContent = vueltoCalc;
+  ventas.push({fecha:new Date().toLocaleDateString(),total,carrito});
+  guardarDatos();
+  carrito=[]; actualizarCarrito();
+  alert("Pago registrado ✔️");
+}
+
+// ==== 3. ESTADÍSTICAS ====
+function actualizarEstadisticas(){
+  let porDias = ventas.filter(v=>v.fecha===new Date().toLocaleDateString());
+  ventasDia.textContent = porDias.length;
+  // producto más vendido
+  let contador={};
+  ventas.forEach(v=>v.carrito.forEach(p=>{
+    contador[p.nombre]=(contador[p.nombre]||0)+p.cantidad;
+  }));
+  let mas = Object.keys(contador).sort((a,b)=>contador[b]-contador[a])[0] || "Sin datos";
+  masVendido.textContent = mas;
+
+  // gráfico
+  let ctx = document.getElementById("grafico");
+  new Chart(ctx,{type:"bar",data:{labels:Object.keys(contador),datasets:[{label:"Productos vendidos",data:Object.values(contador)}]}});
+}
+</script>
+</body>
+</html>
